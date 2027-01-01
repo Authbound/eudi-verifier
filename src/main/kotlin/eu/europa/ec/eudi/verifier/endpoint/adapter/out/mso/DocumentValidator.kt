@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+// Modifications Copyright (c) 2026 Authbound
 package eu.europa.ec.eudi.verifier.endpoint.adapter.out.mso
 
 import COSE.AlgorithmID
@@ -193,7 +194,14 @@ private fun Raise<DocumentError.InvalidIssuerSignedItems>.ensureDigestsOfIssuerS
     issuerSignedItemsShouldBe: IssuerSignedItemsShouldBe,
 ) {
     if (issuerSignedItemsShouldBe == IssuerSignedItemsShouldBe.Verified) {
-        ensure(document.verifyIssuerSignedItems()) { DocumentError.InvalidIssuerSignedItems }
+        // Authbound: walt.id 0.11.0 MSO.verifySignedItems returns after the first item of the list it is given, so
+        // MDoc.verifyIssuerSignedItems left every later item of a namespace unchecked. Each item is checked alone.
+        val mso = checkNotNull(document.MSO)
+        val allItemsMatch =
+            document.issuerSigned.nameSpaces.orEmpty().all { (nameSpace, items) ->
+                items.all { item -> mso.verifySignedItems(nameSpace, listOf(item)) }
+            }
+        ensure(allItemsMatch) { DocumentError.InvalidIssuerSignedItems }
     }
 }
 
